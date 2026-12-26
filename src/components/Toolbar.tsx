@@ -1,11 +1,22 @@
+import type { SaveStatus as SaveStatusType } from '../types/models';
 import { DocPlusIcon, FolderPlusIcon } from './icons';
+import { SaveStatus } from './SaveStatus';
 
 interface ToolbarProps {
   onCreateDoc: () => void;
   onCreateFolder: () => void;
+  saveStatus: SaveStatusType;
+  savedAt: number | null;
+  onRetrySave: () => void;
 }
 
-export function Toolbar({ onCreateDoc, onCreateFolder }: ToolbarProps) {
+export function Toolbar({
+  onCreateDoc,
+  onCreateFolder,
+  saveStatus,
+  savedAt,
+  onRetrySave,
+}: ToolbarProps) {
   return (
     <header className="toolbar">
       <div className="toolbar-brand">
@@ -17,6 +28,10 @@ export function Toolbar({ onCreateDoc, onCreateFolder }: ToolbarProps) {
           </svg>
         </span>
         <span className="brand-name">Personal Docs</span>
+      </div>
+
+      <div className="toolbar-center">
+        <SaveStatus status={saveStatus} savedAt={savedAt} onRetry={onRetrySave} />
       </div>
 
       <div className="toolbar-actions">

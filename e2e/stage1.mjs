@@ -46,19 +46,23 @@ try {
   check('空目录提示出现', await page.locator('.tree-empty').isVisible());
   await page.screenshot({ path: resolve(SHOT_DIR, 'stage1-01-empty.png') });
 
-  // 2. 新建文件夹
+  // 2. 新建文件夹（阶段二起创建后进入内联重命名，回车提交默认名）
   await page.locator('.toolbar button:has-text("新建文件夹")').click();
+  await page.waitForSelector('.tree-rename-input');
+  await page.locator('.tree-rename-input').press('Enter');
   await page.waitForSelector('.tree-row.is-folder:has-text("新建文件夹")');
   check('新建文件夹出现在目录树', true);
 
   // 3. 新建文档
   await page.locator('.toolbar button:has-text("新建文档")').click();
-  await page.waitForSelector('.doc-title-readonly:has-text("无标题文档")');
-  check('新建文档后右侧显示标题', true);
+  await page.waitForSelector('.doc-title-input');
+  check('新建文档后右侧显示标题输入框', (await page.locator('.doc-title-input').inputValue()) === '无标题文档');
   check('目录树出现文档节点', await page.locator('.tree-row.is-doc').count() === 1);
 
   // 4. 再建一个文件夹，用于展开/收起
   await page.locator('.toolbar button:has-text("新建文件夹")').click();
+  await page.waitForSelector('.tree-rename-input');
+  await page.locator('.tree-rename-input').press('Enter');
   await page.waitForFunction(() => document.querySelectorAll('.tree-row.is-folder').length === 2);
   check('第二个文件夹创建成功', true);
 
@@ -98,8 +102,8 @@ try {
   const docCount = await page.locator('.tree-row.is-doc').count();
   check('刷新后文件夹仍在（IndexedDB）', folderCount === 2, `folders=${folderCount}`);
   check('刷新后文档仍在（IndexedDB）', docCount === 1, `docs=${docCount}`);
-  await page.waitForSelector('.doc-title-readonly:has-text("无标题文档")', { timeout: 5000 });
-  check('刷新后恢复上次打开的文档', await page.locator('.doc-title-readonly').isVisible());
+  await page.waitForSelector('.doc-title-input', { timeout: 5000 });
+  check('刷新后恢复上次打开的文档', (await page.locator('.doc-title-input').inputValue()) === '无标题文档');
   await page.screenshot({ path: resolve(SHOT_DIR, 'stage1-04-reloaded.png') });
 
   // 9. 展开状态持久化：展开第一个文件夹后刷新

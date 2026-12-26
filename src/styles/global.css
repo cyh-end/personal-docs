@@ -443,19 +443,89 @@ button:disabled {
   line-height: 1.7;
 }
 
-/* 行内操作按钮（hover 时出现，阶段二启用） */
+/* 行内操作按钮（hover 时出现）：绝对定位浮在右侧，不挤占标签布局 */
 .tree-row-actions {
   display: none;
   align-items: center;
   gap: 1px;
-  flex: none;
+  position: absolute;
+  right: 6px;
+  top: 50%;
+  transform: translateY(-50%);
+  padding-left: 16px;
+  border-radius: 6px;
+  background: linear-gradient(90deg, rgba(247, 248, 250, 0) 0%, var(--bg-sidebar) 30%);
+  pointer-events: none;
+  z-index: 2;
 }
 .tree-row:hover .tree-row-actions {
   display: inline-flex;
+  pointer-events: auto;
+}
+.tree-row:hover .tree-row-actions {
+  background: linear-gradient(90deg, rgba(240, 241, 243, 0) 0%, var(--bg-hover) 30%);
+}
+.tree-row.is-selected:hover .tree-row-actions {
+  background: linear-gradient(90deg, rgba(220, 232, 253, 0) 0%, #dce8fd 30%);
 }
 .tree-row-actions .icon-btn {
   width: 24px;
   height: 24px;
+  pointer-events: auto;
+}
+
+/* 树行「更多」上下文菜单 */
+.context-menu {
+  position: fixed;
+  z-index: 400;
+  background: #fff;
+  border: 1px solid var(--border-light);
+  border-radius: 10px;
+  box-shadow: var(--shadow-lg);
+  padding: 5px;
+  animation: menu-in 0.12s ease;
+}
+@keyframes menu-in {
+  from {
+    opacity: 0;
+    transform: translateY(-4px) scale(0.98);
+  }
+}
+.context-menu-item {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  width: 100%;
+  height: 33px;
+  padding: 0 10px;
+  border: none;
+  background: transparent;
+  border-radius: 6px;
+  font-size: 13px;
+  color: var(--text-1);
+  text-align: left;
+  white-space: nowrap;
+}
+.context-menu-item svg {
+  flex: none;
+  color: var(--text-3);
+}
+.context-menu-item:hover {
+  background: var(--bg-hover);
+}
+.context-menu-item.danger {
+  color: var(--danger);
+}
+.context-menu-item.danger svg {
+  color: var(--danger);
+}
+.context-menu-item.danger:hover {
+  background: var(--danger-soft);
+}
+.context-menu-divider {
+  height: 1px;
+  background: var(--border-light);
+  margin: 5px 4px;
 }
 
 /* 内联重命名输入框 */
@@ -718,28 +788,50 @@ button:disabled {
 /* ============ Toast ============ */
 .toast-container {
   position: fixed;
-  top: 64px;
-  left: 50%;
-  transform: translateX(-50%);
+  right: 22px;
+  bottom: 22px;
   display: flex;
   flex-direction: column;
   gap: 8px;
-  z-index: 200;
-  align-items: center;
+  z-index: 300;
+  align-items: flex-end;
   pointer-events: none;
 }
 .toast {
   display: inline-flex;
   align-items: center;
-  gap: 8px;
+  gap: 10px;
   background: #1f2329;
   color: #fff;
   font-size: 13px;
-  padding: 9px 16px;
+  padding: 9px 12px 9px 16px;
   border-radius: 8px;
   box-shadow: var(--shadow-md);
   animation: toast-in 0.2s ease;
-  max-width: 80vw;
+  max-width: 360px;
+  pointer-events: auto;
+}
+.toast-message {
+  line-height: 1.5;
+}
+.toast-close {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  border: none;
+  border-radius: 5px;
+  background: transparent;
+  color: rgba(255, 255, 255, 0.7);
+  font-size: 16px;
+  line-height: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+}
+.toast-close:hover {
+  background: rgba(255, 255, 255, 0.16);
+  color: #fff;
 }
 .toast.success {
   background: #1f7a3d;
@@ -750,7 +842,7 @@ button:disabled {
 @keyframes toast-in {
   from {
     opacity: 0;
-    transform: translateY(-8px);
+    transform: translateY(8px);
   }
 }
 
@@ -1046,4 +1138,57 @@ button:disabled {
   font-size: 12.5px;
   color: var(--text-3);
   margin-top: 8px;
+}
+
+/* ============ 阶段二补充：保存状态重试 / 错误横幅 / 重命名行 ============ */
+button.save-status.retry {
+  border: none;
+  background: transparent;
+  padding: 3px 8px;
+  border-radius: 6px;
+  font: inherit;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+button.save-status.retry:hover {
+  background: var(--danger-soft);
+}
+
+.save-error-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 10px 14px;
+  margin-bottom: 20px;
+  background: var(--danger-soft);
+  border: 1px solid rgba(245, 74, 69, 0.35);
+  border-radius: var(--radius);
+  color: #c9352f;
+  font-size: 13px;
+  line-height: 1.6;
+}
+.save-error-banner .btn {
+  flex: none;
+}
+
+.tree-row.is-renaming {
+  cursor: default;
+  background: transparent;
+}
+.tree-row.is-renaming:hover {
+  background: transparent;
+}
+.tree-row.is-renaming .tree-caret,
+.tree-row.is-renaming .tree-icon {
+  visibility: hidden;
+}
+
+/* 拖拽进行中禁止文本选择与默认光标 */
+body.is-dragging,
+body.is-dragging * {
+  user-select: none !important;
+  cursor: grabbing !important;
 }

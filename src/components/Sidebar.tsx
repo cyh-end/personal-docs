@@ -1,4 +1,4 @@
-import type { ID } from '../types/models';
+import type { ID, TreeItemData } from '../types/models';
 import type { TreeIndex } from '../utils/tree';
 import { TreeView } from './TreeView';
 import { CloudOffIcon } from './icons';
@@ -8,18 +8,20 @@ interface SidebarProps {
   index: TreeIndex;
   expandedIds: Set<ID>;
   selectedDocId: ID | null;
+  renamingId: ID | null;
   onToggleFolder: (id: ID) => void;
   onSelectDoc: (id: ID) => void;
+  onStartRename: (item: TreeItemData) => void;
+  onRenameCommit: (id: ID, value: string) => void;
+  onRenameCancel: () => void;
+  onCreateDocIn: (parentId: ID) => void;
+  onCreateFolderIn: (parentId: ID) => void;
+  onRequestDelete: (item: TreeItemData) => void;
+  onExpandFolder: (id: ID) => void;
 }
 
-export function Sidebar({
-  width,
-  index,
-  expandedIds,
-  selectedDocId,
-  onToggleFolder,
-  onSelectDoc,
-}: SidebarProps) {
+export function Sidebar(props: SidebarProps) {
+  const { width, index } = props;
   const total = index.docById.size + index.folderById.size;
 
   return (
@@ -31,11 +33,19 @@ export function Sidebar({
 
       <div className="sidebar-scroll">
         <TreeView
-          index={index}
-          expandedIds={expandedIds}
-          selectedDocId={selectedDocId}
-          onToggleFolder={onToggleFolder}
-          onSelectDoc={onSelectDoc}
+          index={props.index}
+          expandedIds={props.expandedIds}
+          selectedDocId={props.selectedDocId}
+          renamingId={props.renamingId}
+          onToggleFolder={props.onToggleFolder}
+          onSelectDoc={props.onSelectDoc}
+          onStartRename={props.onStartRename}
+          onRenameCommit={props.onRenameCommit}
+          onRenameCancel={props.onRenameCancel}
+          onCreateDocIn={props.onCreateDocIn}
+          onCreateFolderIn={props.onCreateFolderIn}
+          onRequestDelete={props.onRequestDelete}
+          onExpandFolder={props.onExpandFolder}
         />
       </div>
 

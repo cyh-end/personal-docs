@@ -86,4 +86,4 @@ export interface TreeItemData {
 }
 
 /** 保存状态（自动保存指示器） */
-export type SaveStatus = 'idle' | 'saving' | 'saved' | 'error';
+export type SaveStatus = 'idle' | 'pending' | 'saving' | 'saved' | 'error';

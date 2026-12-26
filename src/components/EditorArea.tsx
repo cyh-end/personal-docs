@@ -1,18 +1,37 @@
+import { useEffect, useRef } from 'react';
 import type { Document } from '../types/models';
+import type { DocumentEditorApi } from '../hooks/useDocumentEditor';
 import { formatDateTime } from '../utils/format';
-import { DocPlusIcon, FileIcon, FolderPlusIcon } from './icons';
+import { DocPlusIcon, FileIcon, FolderPlusIcon, RefreshIcon } from './icons';
 
 interface EditorAreaProps {
   doc: Document | null;
+  editor: DocumentEditorApi;
+  /** 递增该值会聚焦并全选标题（新建文档后） */
+  titleFocusToken: number;
   onCreateDoc: () => void;
   onCreateFolder: () => void;
 }
 
-/**
- * 阶段一：右侧编辑区为只读骨架。
- * 标题编辑与自动保存在阶段二接入，富文本编辑器在阶段三接入。
- */
-export function EditorArea({ doc, onCreateDoc, onCreateFolder }: EditorAreaProps) {
+export function EditorArea({
+  doc,
+  editor,
+  titleFocusToken,
+  onCreateDoc,
+  onCreateFolder,
+}: EditorAreaProps) {
+  const titleRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    if (titleFocusToken > 0) {
+      const el = titleRef.current;
+      if (el) {
+        el.focus();
+        el.select();
+      }
+    }
+  }, [titleFocusToken]);
+
   if (!doc) {
     return (
       <main className="editor-area editor-empty">
@@ -42,15 +61,40 @@ export function EditorArea({ doc, onCreateDoc, onCreateFolder }: EditorAreaProps
   return (
     <main className="editor-area">
       <article className="editor-page">
-        <h1 className="doc-title-readonly">{doc.title || '无标题文档'}</h1>
+        {editor.status === 'error' && (
+          <div className="save-error-banner" role="alert">
+            <span>
+              自动保存失败：{editor.errorMessage ?? '本地数据库写入异常'}。当前内容仍保留在页面中，请重试。
+            </span>
+            <button type="button" className="btn btn-danger btn-sm" onClick={editor.retry}>
+              <RefreshIcon size={13} />
+              重试保存
+            </button>
+          </div>
+        )}
+
+        <input
+          ref={titleRef}
+          className="doc-title-input"
+          value={editor.title}
+          placeholder="无标题文档"
+          onChange={(e) => editor.updateTitle(e.target.value)}
+          aria-label="文档标题"
+        />
+
         <div className="doc-meta">
           <span>创建于 {formatDateTime(doc.createdAt)}</span>
           <span className="meta-dot">·</span>
           <span>最后更新 {formatDateTime(doc.updatedAt)}</span>
         </div>
-        <div className="stage-notice">
-          基础框架与本地数据库已就绪。标题编辑、自动保存将在下一步接入，富文本排版与图片将在随后接入。
-        </div>
+
+        <textarea
+          className="plain-editor"
+          value={editor.body}
+          placeholder="开始输入正文，停止输入约 0.6 秒后自动保存…"
+          onChange={(e) => editor.updateBody(e.target.value)}
+          aria-label="文档正文"
+        />
       </article>
     </main>
   );
