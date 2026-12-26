@@ -16,6 +16,7 @@
 | 跨浏览器进程重启持久化（`persistence-restart.mjs`） | 9 | 全部通过 | dev server `:5173` |
 | 功能端到端合计 | 153 | 153/153 通过 | — |
 | 生产构建冒烟（`smoke-prod.mjs`） | 9 | 9/9 通过，0 console.error、0 warning | `vite preview :4173` 的 `dist` |
+| 线上 GitHub Pages 冒烟（`BASE_URL` 指向正式网址） | 9 | 9/9 通过，0 console.error、0 warning | `https://cyh-end.github.io/personal-docs/` |
 | 1000 篇文档性能基线（`perf-1000.mjs`） | 10 项阈值检查 | 10/10 通过 | dev server `:5173` |
 | 类型检查与生产构建 | — | `tsc --noEmit` 通过，`vite build` 成功 | 本地 |
 
@@ -126,13 +127,24 @@
 
 JSZip 使用动态 `import()` 拆分为独立 chunk，不占用首屏主包。
 
-生产冒烟 `npm run smoke:prod` 针对本地 `vite preview`（`:4173`）运行，结果 9/9 通过、控制台 0 error、0 warning。部署到 GitHub Pages 后，应使用同一脚本对线上地址补跑一次：
+本地生产冒烟 `npm run smoke:prod` 针对 `vite preview`（`:4173`）运行，结果 9/9 通过、控制台 0 error、0 warning。
+
+**线上 GitHub Pages 冒烟已于 2026-12-26 补跑并通过。** 正式地址为 `https://cyh-end.github.io/personal-docs/`，对该地址执行：
 
 ```bash
-BASE_URL=https://<用户名>.github.io/<仓库名>/ npm run smoke:prod
+BASE_URL=https://cyh-end.github.io/personal-docs/ npm run smoke:prod
 ```
 
-线上地址的冒烟结果将在部署完成后补充到本节。当前仓库可见性与托管方案尚待确认（见 README 第 8 节），因此线上 Pages 地址尚未产生，本报告不声称已完成线上部署验证。
+实测为 9/9 passed：应用渲染、新建文档并自动保存、工具栏插入图片并解码、`images` 表写入 1 条 Blob（6087 字节 `image/png`）、正文仅引用 `imageId` 且不含 Base64、刷新后正文与图片恢复、无 `flushSync` 开发态警告、无 `pageerror`、无 `console.error`，`console.warning` 为 0。线上 `index.html` 与其引用的 `assets/index-B2sQGrKp.js`（663970 字节）、`assets/index-BzuzLEL0.css`（26433 字节）、`favicon.svg` 均返回 HTTP 200，字节数与本地 `dist/` 一致。
+
+首次开通与部署过程如实记录如下：
+
+1. 仓库按既定方案由 Private 改为 Public（GitHub Free 下私有仓库不能免费使用 Pages）。
+2. 仅推送代码不会自动开通 Pages。首次必须在仓库 `Settings → Pages` 的 `Build and deployment → Source` 中选择 `GitHub Actions` 完成开通。未开通时，部署作业的 `Configure Pages` 步骤会失败并报 `Get Pages site failed ... Not Found`（对应 run [51903897444](https://github.com/cyh-end/personal-docs/actions/runs/51903897444)：build 成功，deploy 失败在该步骤）。
+3. 匿名调用 `GET /repos/cyh-end/personal-docs/pages` 在开通前后都可能返回 404，因为该接口需要 `pages: read` 权限，匿名请求按无权限处理，不能据此判断 Pages 是否开通；应以网页 `Settings → Pages` 状态或带权限的 `Configure Pages` 步骤结果为准。
+4. 开通后推送提交 `7492347` 触发 run [51905482277](https://github.com/cyh-end/personal-docs/actions/runs/51905482277)，build 与 deploy 两个作业全部成功，`Configure Pages` 与 `Deploy to GitHub Pages` 均为 success，站点随后返回 200。
+
+`configure-pages` 动作虽提供 `enablement: true`，可在未开通时尝试自动启用 Pages，但该参数要求提供非 `GITHUB_TOKEN` 的令牌（需 `repo` 或 Pages 写权限的 PAT，或具备 `administration:write` 与 `pages:write` 的 GitHub App 令牌）。本项目未配置此类令牌，因此首次开通走网页手动选择；开通后后续推送均由工作流内置 `GITHUB_TOKEN` 自动发布，无需再手动操作。
 
 ## 7 复跑方式
 
@@ -189,7 +201,7 @@ npm run smoke:prod    # 终端 B，9 项
 | 常见大小图片正常保存加载 | 满足 | stage3、smoke、persist（测试图为常见 PNG，数百 KB 内） |
 | 不允许每次编辑都重新加载整个数据库 | 部分满足，需知悉 | 实测目标规模流畅；实现为保存后 Dexie 响应式全表读取 + 重建索引，非增量更新；万级 / 大正文的拆表方案见第 5 节 |
 | 仓库中只有应用代码 | 满足 | `git ls-files` 核查无 ZIP / 图片 / 数据库 / 构建产物 / 截图，`.gitignore` 已忽略 |
-| GitHub Pages 能正常访问并提供固定网址 | 待部署 | 代码与 Actions 工作流已就绪；私有仓库免费 Pages 限制待用户选择方案，见 README 第 8 节 |
+| GitHub Pages 能正常访问并提供固定网址 | 满足（已上线） | 固定网址 `https://cyh-end.github.io/personal-docs/`；部署 run [51905482277](https://github.com/cyh-end/personal-docs/actions/runs/51905482277) 成功，线上冒烟 9/9 通过，见第 6 节 |
 | 更换浏览器或设备明确提示不同步 | 满足 | 设置弹窗隐私说明第 81–82 行，README 第 6 节 |
 | 不需要用户安装软件 / 手动管理本地代码 | 满足（部署后） | 纯静态网页，浏览器打开即用 |
 
@@ -203,5 +215,5 @@ npm run smoke:prod    # 终端 B，9 项
 4. 备份跨工具兼容：ZIP 导出与导入在 Chrome / JSZip 内完成回环与坏包校验，未在 Windows、macOS 第三方解压软件中逐一打开验证；ZIP 与 JSON 均为标准格式，预期可被常见工具读取。
 5. 性能数据代表性：数据来自单台 M1 MacBook Air 8GB 与 headless Chrome，不代表所有设备；脚本阈值仅用于回归告警。
 6. 移动端：第一阶段优先桌面浏览器，未做手机 / 平板编辑体验的专项适配与真机测试。
-7. 线上部署冒烟：GitHub Pages 尚未发布，线上 `smoke:prod` 待部署后补跑并回填第 6 节。
+7. 线上部署冒烟：已于 2026-12-26 对 `https://cyh-end.github.io/personal-docs/` 补跑 `smoke:prod`，9/9 通过（见第 6 节）；线上验证仅在本机 Chrome headless 完成，Firefox / Safari / Edge 仍建议人工抽检（见第 1 项）。
 8. 多设备同步、登录、云数据库、视频 / 音频、多人协作均未实现，属于第一阶段刻意排除的范围。

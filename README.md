@@ -108,8 +108,8 @@ npm run perf            # 1000 篇文档性能基线（约 1 分钟，不计入�
 # 生产构建冒烟：默认访问 http://localhost:4173/（先 npm run build && npm run preview）
 npm run smoke:prod
 
-# 也可以用 BASE_URL 对已部署的线上地址做冒烟：
-BASE_URL=https://<用户名>.github.io/<仓库名>/ npm run smoke:prod
+# 也可以用 BASE_URL 对已部署的线上地址做冒烟（本项目正式地址）：
+BASE_URL=https://cyh-end.github.io/personal-docs/ npm run smoke:prod
 ```
 
 各阶段用例数与最新一次运行结果见 [核心功能测试结果](docs/test-report.md)。
@@ -173,24 +173,26 @@ GitHub 仓库与 GitHub Pages 上只有公开的程序代码，不会也不应�
 
 ## 8 部署到 GitHub Pages
 
+**当前状态：已上线。** 固定访问地址为 <https://cyh-end.github.io/personal-docs/> ，仓库可见性为 Public，首次部署 run [51905482277](https://github.com/cyh-end/personal-docs/actions/runs/51905482277) 成功，线上生产冒烟 9/9 通过（见 [核心功能测试结果](docs/test-report.md) 第 6 节）。此后每次推送到 `main` 都会自动构建并发布，无需手动操作。
+
 仓库已内置 `.github/workflows/deploy-pages.yml`：推送到 `main` 分支（或在 Actions 页面手动触发）后，会执行 `npm ci`、`npm run build` 并上传 `dist/`；部署作业仅在仓库为 Public 时执行（GitHub Free 下私有仓库不能免费使用 Pages），私有仓库会跳过部署但构建仍会跑通，不会产生失败记录。`vite.config.ts` 已设置 `base: './'`，使用相对路径，兼容项目子路径地址。
 
 ### 方式 A：仓库改为 Public 后使用免费 Pages（推荐，零成本）
 
-GitHub Free 个人账号下，**私有仓库不能免费使用 GitHub Pages**（Pages 对私有仓库需要 GitHub Pro，约 4 美元/月，价格以 GitHub 官方页面为准）。本项目仓库当前为私有，若要零成本部署，需要把仓库可见性改为 Public。
+GitHub Free 个人账号下，**私有仓库不能免费使用 GitHub Pages**（Pages 对私有仓库需要 GitHub Pro，约 4 美元/月，价格以 GitHub 官方页面为准）。本项目已按零成本方案把仓库改为 Public 并完成首次部署；以下步骤同时作为以后重建、更换仓库名或重新开通 Pages 的操作参考。
 
 这不会泄露任何私人文档：应用代码本身不含数据，所有文档与图片只存在于每个访问者自己浏览器的 IndexedDB 中；公开的只是前端程序。
 
 操作步骤：
 
 1. 打开仓库 `Settings → General`，拉到最底部 `Danger Zone`，选择 `Change repository visibility → Change to public` 并确认；
-2. 进入 `Settings → Pages`，在 `Build and deployment → Source` 中选择 `GitHub Actions`；
+2. 进入 `Settings → Pages`，在 `Build and deployment → Source` 中选择 `GitHub Actions`。**这一步是首次开通的必要动作，仅推送代码不会自动开通 Pages**；未开通时部署作业会在 `Configure Pages` 步骤报 404 `Get Pages site failed`。本项目未配置可自动开通的 PAT，因此必须在网页手动选择一次，开通后由工作流内置令牌自动发布；
 3. 推送到 `main` 分支，或在 `Actions` 页面手动运行 `Deploy to GitHub Pages` 工作流；
-4. 等待工作流成功（约 1–2 分钟），在 `Settings → Pages` 顶部看到访问地址。本仓库对应的固定地址为 `https://cyh-end.github.io/personal-docs/`（若更改仓库名，地址会相应变化）；
-5. 部署完成后，可在本地用线上地址做冒烟：
+4. 等待工作流成功（约 1–2 分钟），在 `Settings → Pages` 顶部看到访问地址。本仓库已上线的固定地址为 `https://cyh-end.github.io/personal-docs/`（若更改仓库名，地址会相应变化，旧地址的本地数据需用备份 ZIP 迁移）；
+5. 部署完成后，可在本地用线上地址做冒烟（本项目已于 2026-12-26 对正式地址跑通，9/9）：
 
 ```bash
-BASE_URL=https://<用户名>.github.io/<仓库名>/ npm run smoke:prod
+BASE_URL=https://cyh-end.github.io/personal-docs/ npm run smoke:prod
 ```
 
 ### 方式 B：保持私有仓库并升级 GitHub Pro
