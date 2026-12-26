@@ -1,0 +1,64 @@
+# 把构建产物 dist/ 发布到 GitHub Pages。
+# 触发：推送到 main 分支，或在 Actions 页面手动 Run workflow。
+# 前置：仓库 Settings → Pages → Build and deployment → Source 选择「GitHub Actions」。
+#
+# 套餐说明：GitHub 免费套餐下，私有仓库不能免费使用 Pages（需 GitHub Pro）。
+# 因此 deploy 作业加了条件：仅当仓库为 Public 时才真正发布；
+# 仓库保持私有时，build 作业仍会执行（验证可构建并上传产物），deploy 作业显示 skipped，不会报部署失败。
+# 将仓库改为 Public 后，推送 main 或手动 Run 即会自动部署（仓库内只有程序代码，不含任何私人文档）。
+# 若使用 GitHub Pro 并希望保持私有仓库部署，删除 deploy 作业的 if 条件即可。
+name: Deploy to GitHub Pages
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Type check and build
+        run: npm run build
+
+      - name: Upload Pages artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: ./dist
+
+  deploy:
+    needs: build
+    # GitHub Free 仅对公开仓库免费提供 Pages；私有仓库（未升级 Pro）跳过部署，避免必失败的运行。
+    if: github.event.repository.private == false
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Configure Pages
+        uses: actions/configure-pages@v5
+
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4

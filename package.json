@@ -9,9 +9,11 @@
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
     "typecheck": "tsc --noEmit",
-    "e2e": "node e2e/stage1.mjs && node e2e/stage2.mjs && node e2e/stage3.mjs && node e2e/stage4-search.mjs && node e2e/stage4-backup.mjs",
+    "e2e": "node e2e/stage1.mjs && node e2e/stage2.mjs && node e2e/stage3.mjs && node e2e/stage4-search.mjs && node e2e/stage4-backup.mjs && node e2e/persistence-restart.mjs",
     "e2e:search": "node e2e/stage4-search.mjs",
     "e2e:backup": "node e2e/stage4-backup.mjs",
+    "e2e:persist": "node e2e/persistence-restart.mjs",
+    "perf": "node e2e/perf-1000.mjs",
     "smoke:prod": "node e2e/smoke-prod.mjs"
   },
   "dependencies": {
