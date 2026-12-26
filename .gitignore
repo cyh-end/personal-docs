@@ -155,3 +155,13 @@ vite.config.ts.timestamp-*
 .nx/cache
 .nx/workspace-data
 .nx/migrate-runs
+
+# Playwright / E2E 测试产物（测试脚本本身保留）
+/test-results/
+/playwright-report/
+/e2e/screenshots/
+/playwright/.cache/
+
+# 本地环境与系统文件
+.DS_Store
+*.local
