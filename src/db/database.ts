@@ -36,8 +36,8 @@ export const DEFAULT_SETTINGS: AppSettings = {
   expandedFolderIds: [],
   lastOpenedDocumentId: null,
   editorPrefs: {
-    fontSize: 15,
-    lineHeight: 1.75,
+    fontSize: 16,
+    lineHeight: 1.8,
   },
   updatedAt: Date.now(),
 };

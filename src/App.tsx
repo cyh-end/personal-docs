@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
-import { db, saveSettings } from './db/database';
+import { db, getSettings, saveSettings } from './db/database';
 import { buildTreeIndex, isSelfOrDescendant } from './utils/tree';
 import {
   countFolderContents,
@@ -11,6 +11,7 @@ import {
   renameDocument,
   renameFolder,
 } from './services/workspace';
+import { backupFileName, downloadBlob, exportBackup, type ImportResult } from './services/backup';
 import { useDocumentEditor } from './hooks/useDocumentEditor';
 import type { ID, TreeItemData } from './types/models';
 import { ToastProvider, useToast } from './components/Toast';
@@ -19,6 +20,9 @@ import { Toolbar } from './components/Toolbar';
 import { Sidebar } from './components/Sidebar';
 import { Resizer } from './components/Resizer';
 import { EditorArea } from './components/EditorArea';
+import { SearchBox } from './components/SearchBox';
+import { ImportDialog } from './components/ImportDialog';
+import { SettingsDialog } from './components/SettingsDialog';
 
 export default function App() {
   return (
@@ -44,7 +48,16 @@ function AppInner() {
   const [sidebarWidth, setSidebarWidth] = useState(260);
   const [renamingId, setRenamingId] = useState<ID | null>(null);
   const [titleFocusToken, setTitleFocusToken] = useState(0);
+  const [importOpen, setImportOpen] = useState(false);
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const [exportBusy, setExportBusy] = useState(false);
+  const [exportProgress, setExportProgress] = useState(0);
   const restoredRef = useRef(false);
+
+  // 确保 settings 单行存在（全新库写入默认偏好），让设置弹窗与各偏好读取有统一数据源
+  useEffect(() => {
+    void getSettings();
+  }, []);
 
   const selectedDoc = selectedDocId ? index.docById.get(selectedDocId) ?? null : null;
   const editor = useDocumentEditor(selectedDoc);
@@ -86,6 +99,17 @@ function AppInner() {
   /** 切换文档前必须先 flush，确保上一篇的防抖保存已落库。 */
   const selectDoc = async (id: ID) => {
     await editor.flush();
+    setSelectedDocId(id);
+    await saveSettings({ lastOpenedDocumentId: id });
+  };
+
+  /** 搜索结果打开：除切换文档外，展开其全部祖先文件夹，让目标在树中可见。 */
+  const openDocumentFromSearch = async (id: ID) => {
+    const doc = index.docById.get(id);
+    if (!doc) return;
+    await editor.flush();
+    const ancestorIds = index.documentFolderPath(doc).map((f) => f.id);
+    await ensureExpanded(ancestorIds);
     setSelectedDocId(id);
     await saveSettings({ lastOpenedDocumentId: id });
   };
@@ -184,14 +208,66 @@ function AppInner() {
     if (!expandedIds.has(id)) await ensureExpanded([id]);
   };
 
+  /** 导出前先把防抖窗口内的编辑落库，保证备份是最新内容。 */
+  const handleExport = async () => {
+    if (exportBusy) return;
+    setExportBusy(true);
+    setExportProgress(0);
+    try {
+      await editor.flush();
+      const blob = await exportBackup((percent) => setExportProgress(percent));
+      downloadBlob(blob, backupFileName());
+      notify('备份已导出，包含全部文件夹、文档与图片');
+    } catch (err) {
+      notify(err instanceof Error ? err.message : '导出失败，请重试', 'error');
+    } finally {
+      setExportBusy(false);
+      setExportProgress(0);
+    }
+  };
+
+  /** 打开导入向导前同样先保存当前编辑，避免未保存内容在覆盖恢复时丢失。 */
+  const handleOpenImport = async () => {
+    await editor.flush();
+    setImportOpen(true);
+  };
+
+  const handleImported = (result: ImportResult) => {
+    if (result.mode === 'replace') {
+      notify(`完整恢复完成：${result.folders} 个文件夹、${result.documents} 篇文档、${result.images} 张图片`);
+    } else {
+      notify(`合并导入完成：新增 ${result.folders} 个文件夹、${result.documents} 篇文档、${result.images} 张图片`);
+    }
+  };
+
+  const handleEditorPrefsChange = (prefs: { fontSize: number; lineHeight: number }) => {
+    void saveSettings({ editorPrefs: prefs });
+  };
+
+  // 完整恢复清空数据后，若当前选中的文档已不存在，兜底回到空状态
+  useEffect(() => {
+    if (selectedDocId && !index.docById.has(selectedDocId)) {
+      setSelectedDocId(null);
+      void saveSettings({ lastOpenedDocumentId: null });
+    }
+  }, [index, selectedDocId]);
+
   const currentDoc = selectedDoc;
   const defaultParentId = currentDoc ? currentDoc.parentId : null;
 
   return (
     <div className="app">
       <Toolbar
+        searchSlot={
+          <SearchBox documents={documents ?? []} index={index} onOpen={(id) => void openDocumentFromSearch(id)} />
+        }
         onCreateDoc={() => void handleCreateDocIn(defaultParentId)}
         onCreateFolder={() => void handleCreateFolderIn(null)}
+        onExport={() => void handleExport()}
+        onImport={() => void handleOpenImport()}
+        onOpenSettings={() => setSettingsOpen(true)}
+        exportBusy={exportBusy}
+        exportProgress={exportProgress}
         saveStatus={selectedDoc ? editor.status : 'idle'}
         savedAt={editor.savedAt}
         onRetrySave={editor.retry}
@@ -224,11 +300,29 @@ function AppInner() {
         <EditorArea
           doc={selectedDoc}
           editor={editor}
+          editorPrefs={settings?.editorPrefs ?? null}
           titleFocusToken={titleFocusToken}
           onCreateDoc={() => void handleCreateDocIn(defaultParentId)}
           onCreateFolder={() => void handleCreateFolderIn(null)}
         />
       </div>
+
+      <ImportDialog open={importOpen} onClose={() => setImportOpen(false)} onImported={handleImported} />
+      <SettingsDialog
+        open={settingsOpen}
+        settings={settings ?? null}
+        exportBusy={exportBusy}
+        onClose={() => setSettingsOpen(false)}
+        onEditorPrefsChange={handleEditorPrefsChange}
+        onExport={() => {
+          setSettingsOpen(false);
+          void handleExport();
+        }}
+        onImport={() => {
+          setSettingsOpen(false);
+          void handleOpenImport();
+        }}
+      />
     </div>
   );
 }

@@ -253,3 +253,12 @@ export const OpenExternalIcon = (p: IconProps) => (
     <path d="M21 14v5a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5" />
   </svg>
 );
+
+export const CloseIcon = (p: IconProps) => (
+  <svg {...base(p)}>
+    <path d="M18 6 6 18M6 6l12 12" />
+  </svg>
+);
+
+export const DownloadIcon = ExportIcon;
+export const UploadIcon = ImportIcon;

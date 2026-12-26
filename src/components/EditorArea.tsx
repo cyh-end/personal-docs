@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, type CSSProperties } from 'react';
 import type { Document } from '../types/models';
 import type { DocumentEditorApi } from '../hooks/useDocumentEditor';
 import { formatDateTime } from '../utils/format';
@@ -8,6 +8,8 @@ import { DocEditor } from './editor/DocEditor';
 interface EditorAreaProps {
   doc: Document | null;
   editor: DocumentEditorApi;
+  /** 编辑器字号 / 行高偏好（来自 settings，作用于正文 CSS 变量） */
+  editorPrefs: { fontSize: number; lineHeight: number } | null;
   /** 递增该值会聚焦并全选标题（新建文档后） */
   titleFocusToken: number;
   onCreateDoc: () => void;
@@ -17,6 +19,7 @@ interface EditorAreaProps {
 export function EditorArea({
   doc,
   editor,
+  editorPrefs,
   titleFocusToken,
   onCreateDoc,
   onCreateFolder,
@@ -32,6 +35,13 @@ export function EditorArea({
       }
     }
   }, [titleFocusToken]);
+
+  const pageStyle = editorPrefs
+    ? ({
+        '--editor-font-size': `${editorPrefs.fontSize}px`,
+        '--editor-line-height': String(editorPrefs.lineHeight),
+      } as CSSProperties)
+    : undefined;
 
   if (!doc) {
     return (
@@ -61,7 +71,7 @@ export function EditorArea({
 
   return (
     <main className="editor-area">
-      <article className="editor-page">
+      <article className="editor-page" style={pageStyle}>
         {editor.status === 'error' && (
           <div className="save-error-banner" role="alert">
             <span>
