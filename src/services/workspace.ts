@@ -2,6 +2,7 @@ import { db } from '../db/database';
 import { uid } from '../utils/format';
 import { buildTreeIndex, nextSortOrder, type TreeIndex } from '../utils/tree';
 import { planMove, type DropTarget } from '../utils/move';
+import { collectImageIdsFromDocJson } from '../utils/docContent';
 import type { Document, Folder, ID, NodeType } from '../types/models';
 
 /**
@@ -76,8 +77,11 @@ export async function renameDocument(id: ID, title: string): Promise<void> {
 
 /**
  * 保存文档内容（标题 / TipTap JSON / 纯文本）。
- * 单独开事务并把 images 表纳入，阶段三保存正文时可在同一事务写入图片，
- * 保证「文档引用了图片，但图片未成功落库」不会发生。
+ * 事务同时覆盖 documents 与 images：
+ * - 新图片在插入时已先写入 images 表（documentId 已绑定），因此正文引用一定能找到 Blob；
+ * - 本次内容若携带 content，则在同一事务内删除「属于本文档、但最新 JSON 已不再引用」的
+ *   孤儿图片（用户在编辑器里删掉图片节点后，对应 Blob 随之清理）。
+ * 文档更新与图片清理要么一起成功，要么一起回滚，不会留下半套关联数据。
  */
 export async function saveDocumentContent(
   id: ID,
@@ -92,6 +96,13 @@ export async function saveDocumentContent(
       updatedAt: now,
       revision: (existing.revision ?? 1) + 1,
     });
+
+    if (patch.content !== undefined) {
+      const referenced = collectImageIdsFromDocJson(patch.content);
+      const ownedIds = await db.images.where('documentId').equals(id).primaryKeys();
+      const staleIds = ownedIds.filter((imageId) => !referenced.has(imageId));
+      if (staleIds.length > 0) await db.images.bulkDelete(staleIds);
+    }
   });
 }
 

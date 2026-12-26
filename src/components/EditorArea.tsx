@@ -3,6 +3,7 @@ import type { Document } from '../types/models';
 import type { DocumentEditorApi } from '../hooks/useDocumentEditor';
 import { formatDateTime } from '../utils/format';
 import { DocPlusIcon, FileIcon, FolderPlusIcon, RefreshIcon } from './icons';
+import { DocEditor } from './editor/DocEditor';
 
 interface EditorAreaProps {
   doc: Document | null;
@@ -88,12 +89,12 @@ export function EditorArea({
           <span>最后更新 {formatDateTime(doc.updatedAt)}</span>
         </div>
 
-        <textarea
-          className="plain-editor"
-          value={editor.body}
-          placeholder="开始输入正文，停止输入约 0.6 秒后自动保存…"
-          onChange={(e) => editor.updateBody(e.target.value)}
-          aria-label="文档正文"
+        {/* key=doc.id：切换文档时重建编辑器，内容以该文档持久化数据初始化，避免跨文档 setContent 干扰光标 */}
+        <DocEditor
+          key={doc.id}
+          doc={doc}
+          onUpdate={editor.handleEditorUpdate}
+          onRequestFlush={() => void editor.flush()}
         />
       </article>
     </main>

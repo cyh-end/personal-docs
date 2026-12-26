@@ -49,7 +49,11 @@ async function dbSnapshot() {
         id: d.id,
         parentId: d.parentId,
         title: d.title,
+        content: d.content,
         textContent: d.textContent,
+        sortOrder: d.sortOrder,
+        createdAt: d.createdAt,
+        updatedAt: d.updatedAt,
         revision: d.revision,
       })),
       imageCount: images.length,
@@ -74,6 +78,16 @@ async function rowOf(name) {
   const label = page.locator('.tree-label').filter({ hasText: new RegExp(`^${escRe(name)}$`) }).first();
   await label.waitFor({ timeout: 5000 });
   return label.locator('xpath=..');
+}
+
+/** 判断树中 a 行在 DOM 文档顺序上是否位于 b 行之前（用户可见的真实顺序）。 */
+async function domBefore(aName, bName) {
+  const aHandle = await (await rowOf(aName)).elementHandle();
+  const bHandle = await (await rowOf(bName)).elementHandle();
+  return page.evaluate(
+    ([aEl, bEl]) => Boolean(aEl.compareDocumentPosition(bEl) & Node.DOCUMENT_POSITION_FOLLOWING),
+    [aHandle, bHandle],
+  );
 }
 
 /** 立即判断某行标签是否可见（不等待、不抛超时），用于折叠兜底。 */
@@ -127,6 +141,18 @@ async function createDocAt(parentName, docName) {
   await waitForDoc(docName, '');
 }
 
+/** 在 TipTap 编辑器中按行输入；空行用一次 Enter 产生空段落。 */
+async function typeBody(text) {
+  const pm = page.locator('.ProseMirror');
+  await pm.waitFor({ state: 'visible', timeout: 5000 });
+  await pm.click();
+  const lines = text.split('\n');
+  for (let i = 0; i < lines.length; i++) {
+    if (lines[i].length > 0) await page.keyboard.type(lines[i], { delay: 6 });
+    if (i < lines.length - 1) await page.keyboard.press('Enter');
+  }
+}
+
 /** 用合成 DragEvent 模拟 HTML5 拖拽（Playwright 鼠标事件不会触发原生 DnD）。 */
 async function dragDrop(srcName, targetName, position) {
   await page.evaluate(
@@ -140,11 +166,15 @@ async function dragDrop(srcName, targetName, position) {
       const tgt = findRow(targetName);
       if (!src || !tgt) throw new Error(`拖拽源/目标未找到: ${srcName} -> ${targetName}`);
       const dt = new DataTransfer();
+      const wait = (ms) => new Promise((r) => setTimeout(r, ms));
       const fire = (el, type, clientY) =>
         el.dispatchEvent(
           new DragEvent(type, { bubbles: true, cancelable: true, dataTransfer: dt, clientY, clientX: 140 }),
         );
+      // 分步派发并让出事件循环，模拟真实拖拽中 dragstart / 多次 dragover / drop 的时序，
+      // 避免在同一个同步栈里连发导致 React/IndexedDB 尚未处理完前一个事件。
       fire(src, 'dragstart', 10);
+      await wait(60);
       const r = tgt.getBoundingClientRect();
       const y =
         position === 'before'
@@ -153,7 +183,11 @@ async function dragDrop(srcName, targetName, position) {
             ? r.bottom - 3
             : r.top + r.height / 2;
       fire(tgt, 'dragover', y);
+      await wait(50);
+      fire(tgt, 'dragover', y);
+      await wait(50);
       fire(tgt, 'drop', y);
+      await wait(30);
       fire(src, 'dragend', y);
     },
     { srcName, targetName, position },
@@ -235,13 +269,18 @@ try {
   // ============ 2. 右侧标题 + 正文编辑，自动保存 ============
   await page.locator('.doc-title-input').fill('需求文档v2');
   const bodyText = '第一行内容\n第二行内容\n\n第四行（空行保留）';
-  await page.locator('.plain-editor').fill(bodyText);
+  await typeBody(bodyText);
   await page.waitForSelector('.save-status.saved', { timeout: 6000 });
   const savedDoc = await waitForDoc('需求文档v2', bodyText);
   check('编辑后自动保存（标题+多行正文+空行）', !!savedDoc, `revision=${savedDoc.revision}`);
   const snap1 = await dbSnapshot();
   const savedFull = snap1.docs.find((d) => d.id === savedDoc.id);
-  check('正文保存为 TipTap JSON 且 textContent 同步', true, `textContent长度=${savedFull.textContent.length}`);
+  const jsonOk = savedFull.content && savedFull.content.type === 'doc' && Array.isArray(savedFull.content.content);
+  check(
+    '正文保存为 TipTap JSON 且 textContent 同步',
+    jsonOk && savedFull.textContent === bodyText,
+    `textContent=${JSON.stringify(savedFull.textContent)}`,
+  );
   await page.screenshot({ path: resolve(SHOT_DIR, 'stage2-01-editing.png') });
 
   // ============ 3. 刷新后内容恢复 ============
@@ -251,8 +290,16 @@ try {
   await ensureRowVisible('需求文档v2', '项目A');
   await (await rowOf('需求文档v2')).click();
   await page.waitForSelector('.doc-title-input');
+  await page.waitForSelector('.ProseMirror', { timeout: 5000 });
   check('刷新后标题恢复', (await page.locator('.doc-title-input').inputValue()) === '需求文档v2');
-  check('刷新后正文（含空行）恢复', (await page.locator('.plain-editor').inputValue()) === bodyText);
+  await page.waitForFunction(
+    () => (document.querySelector('.ProseMirror')?.innerText ?? '').includes('第四行（空行保留）'),
+    null,
+    { timeout: 5000 },
+  );
+  const reloadSnap = await dbSnapshot();
+  const reloadedDoc = reloadSnap.docs.find((d) => d.title === '需求文档v2');
+  check('刷新后正文（含空行）恢复', reloadedDoc?.textContent === bodyText, JSON.stringify(reloadedDoc?.textContent));
 
   // ============ 4. 快速切换文档：未触发防抖也要在切换前 flush ============
   await page.locator('.toolbar button:has-text("新建文档")').click(); // 顶部新建，落在当前文档父级=项目A
@@ -263,12 +310,16 @@ try {
   );
   await page.locator('.doc-title-input').fill('临时');
   await waitForDoc('临时', '');
-  await page.locator('.plain-editor').fill('还没等保存的内容');
+  await typeBody('还没等保存的内容');
   // 立刻点击另一篇，不等待 600ms 防抖
   await (await rowOf('需求文档v2')).click();
   await page.waitForFunction(() => document.querySelector('.doc-title-input')?.value === '需求文档v2');
   await (await rowOf('临时')).click();
-  await page.waitForFunction(() => document.querySelector('.plain-editor')?.value === '还没等保存的内容', null, { timeout: 5000 });
+  await page.waitForFunction(
+    () => (document.querySelector('.ProseMirror')?.innerText ?? '').includes('还没等保存的内容'),
+    null,
+    { timeout: 5000 },
+  );
   check('快速切换文档前完成保存（flush）', true);
   await page.waitForSelector('.save-status.saved', { timeout: 6000 });
 
@@ -278,7 +329,10 @@ try {
   let snap = await dbSnapshot();
   let projA = snap.folders.find((f) => f.name === '项目A');
   let inA = snap.docs.filter((d) => d.parentId === projA.id).sort((a, b) => a.sortOrder - b.sortOrder);
-  check('拖拽排序：临时 排到 需求文档v2 前', inA.map((d) => d.title).join(',') === '临时,需求文档v2', inA.map((d) => d.title).join(','));
+  const dbOrder = inA.map((d) => d.title).join(',');
+  const domOrdered = await domBefore('临时', '需求文档v2');
+  check('拖拽排序：临时 排到 需求文档v2 前（数据库 sortOrder）', dbOrder === '临时,需求文档v2', inA.map((d) => `${d.title}#${d.sortOrder}`).join(','));
+  check('拖拽排序：树中可见顺序同步为 临时在前', domOrdered, 'DOM 行顺序不是 临时→v2');
   await page.screenshot({ path: resolve(SHOT_DIR, 'stage2-02-drag-order.png') });
 
   // 刷新后顺序保持
@@ -289,7 +343,10 @@ try {
   snap = await dbSnapshot();
   projA = snap.folders.find((f) => f.name === '项目A');
   inA = snap.docs.filter((d) => d.parentId === projA.id).sort((a, b) => a.sortOrder - b.sortOrder);
-  check('刷新后拖拽顺序保持', inA.map((d) => d.title).join(',') === '临时,需求文档v2', inA.map((d) => d.title).join(','));
+  const dbOrderAfterReload = inA.map((d) => d.title).join(',');
+  const domOrderedAfterReload = await domBefore('临时', '需求文档v2');
+  check('刷新后拖拽顺序保持（数据库 sortOrder）', dbOrderAfterReload === '临时,需求文档v2', inA.map((d) => `${d.title}#${d.sortOrder}`).join(','));
+  check('刷新后树中可见顺序保持', domOrderedAfterReload, '刷新后 DOM 行顺序不是 临时→v2');
 
   // ============ 6. 跨文件夹拖拽（inside）：临时 移入 工作区 ============
   await dragDrop('临时', '工作区', 'inside');

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import type { JSONContent } from '@tiptap/react';
 import { saveDocumentContent } from '../services/workspace';
-import { docToPlainText, plainTextToDocJson } from '../utils/docContent';
+import { extractTextFromDocJson } from '../utils/docContent';
 import type { Document, ID, SaveStatus } from '../types/models';
 
 /** 停止输入后多久触发自动保存（任务包要求 500~800ms）。 */
@@ -9,23 +10,36 @@ const AUTOSAVE_DELAY = 600;
 interface Draft {
   id: ID;
   title: string;
-  body: string;
+  /** TipTap 文档 JSON */
+  content: JSONContent | null;
+  /** 从 JSON 提取的纯文本，用于搜索 */
+  textContent: string;
 }
 
 export interface DocumentEditorApi {
   title: string;
-  body: string;
   status: SaveStatus;
   savedAt: number | null;
   errorMessage: string | null;
   updateTitle: (value: string) => void;
-  updateBody: (value: string) => void;
+  /** TipTap 编辑器每次更新时上报最新 JSON 与纯文本（同时重置防抖）。 */
+  handleEditorUpdate: (id: ID, content: JSONContent, textContent: string) => void;
   /** 立即取消防抖并保存；切换文档前必须 await。 */
   flush: () => Promise<void>;
   /** 保存失败后手动重试。 */
   retry: () => void;
   /** 树内重命名等外部改动标题后同步本地草稿，防止旧草稿覆盖新标题。 */
   syncTitle: (id: ID, title: string) => void;
+}
+
+function draftFromDoc(doc: Document): Draft {
+  const content = (doc.content as JSONContent | null) ?? null;
+  return {
+    id: doc.id,
+    title: doc.title ?? '',
+    content,
+    textContent: doc.textContent || extractTextFromDocJson(content),
+  };
 }
 
 /**
@@ -35,10 +49,12 @@ export interface DocumentEditorApi {
  * - 切换文档前由外部 await flush()，保证前一篇落库；
  * - 失败进入 error 状态并保留草稿，可重试，绝不假装已保存；
  * - 页面隐藏 / 关闭时尽力 flush，缩短刷新丢内容的窗口。
+ *
+ * TipTap Editor 实例由 DocEditor 组件持有；本 hook 只负责草稿与持久化，
+ * 因此切换文档前的 flush 不依赖编辑器实例是否已卸载。
  */
 export function useDocumentEditor(doc: Document | null): DocumentEditorApi {
   const [title, setTitle] = useState('');
-  const [body, setBody] = useState('');
   const [status, setStatus] = useState<SaveStatus>('idle');
   const [savedAt, setSavedAt] = useState<number | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
@@ -46,10 +62,15 @@ export function useDocumentEditor(doc: Document | null): DocumentEditorApi {
   const docId = doc?.id ?? null;
   const idRef = useRef<ID | null>(null);
   const draftRef = useRef<Draft | null>(null);
+  const titleRef = useRef(title);
   const dirtyRef = useRef(false);
   const timerRef = useRef<number | null>(null);
   const inflightRef = useRef<Promise<void> | null>(null);
   const seqRef = useRef(0);
+
+  useEffect(() => {
+    titleRef.current = title;
+  }, [title]);
 
   const persist = useCallback(async (draft: Draft) => {
     const seq = ++seqRef.current;
@@ -58,8 +79,8 @@ export function useDocumentEditor(doc: Document | null): DocumentEditorApi {
     try {
       await saveDocumentContent(draft.id, {
         title: draft.title,
-        content: plainTextToDocJson(draft.body),
-        textContent: draft.body,
+        content: draft.content,
+        textContent: draft.textContent,
       });
       // 若保存期间又产生了新编辑，状态交给下一轮保存管理，避免提前显示「已保存」
       if (seq === seqRef.current && !dirtyRef.current) {
@@ -130,10 +151,9 @@ export function useDocumentEditor(doc: Document | null): DocumentEditorApi {
     }
     dirtyRef.current = false;
     idRef.current = docId;
-    draftRef.current = doc ? { id: doc.id, title: doc.title ?? '', body: docToPlainText(doc) } : null;
+    draftRef.current = doc ? draftFromDoc(doc) : null;
 
     setTitle(doc?.title ?? '');
-    setBody(doc ? docToPlainText(doc) : '');
     setErrorMessage(null);
     setStatus(doc ? 'saved' : 'idle');
     setSavedAt(doc?.updatedAt ?? null);
@@ -167,13 +187,16 @@ export function useDocumentEditor(doc: Document | null): DocumentEditorApi {
     [schedule],
   );
 
-  const updateBody = useCallback(
-    (value: string) => {
-      setBody(value);
-      if (draftRef.current) {
-        draftRef.current = { ...draftRef.current, body: value };
-        schedule();
+  const handleEditorUpdate = useCallback(
+    (id: ID, content: JSONContent, textContent: string) => {
+      // 仅接受当前文档的上报，避免快速切换时旧编辑器的延迟回调污染新草稿
+      if (id !== idRef.current) return;
+      if (draftRef.current && draftRef.current.id === id) {
+        draftRef.current = { ...draftRef.current, content, textContent };
+      } else {
+        draftRef.current = { id, title: titleRef.current, content, textContent };
       }
+      schedule();
     },
     [schedule],
   );
@@ -194,12 +217,11 @@ export function useDocumentEditor(doc: Document | null): DocumentEditorApi {
 
   return {
     title,
-    body,
     status,
     savedAt,
     errorMessage,
     updateTitle,
-    updateBody,
+    handleEditorUpdate,
     flush,
     retry,
     syncTitle,

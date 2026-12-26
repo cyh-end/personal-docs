@@ -148,3 +148,108 @@ export const MoreHorizontalIcon = (p: IconProps) => (
     <circle cx="19" cy="12" r="1.4" fill="currentColor" stroke="none" />
   </svg>
 );
+
+export const BoldIcon = (p: IconProps) => (
+  <svg {...base(p)}>
+    <path d="M7 5h6a3.5 3.5 0 0 1 0 7H7Z" />
+    <path d="M7 12h7a3.5 3.5 0 0 1 0 7H7Z" />
+  </svg>
+);
+
+export const ItalicIcon = (p: IconProps) => (
+  <svg {...base(p)}>
+    <path d="M19 4h-9" />
+    <path d="M14 20H5" />
+    <path d="M15 4 9 20" />
+  </svg>
+);
+
+export const StrikeIcon = (p: IconProps) => (
+  <svg {...base(p)}>
+    <path d="M16 4H9a3 3 0 0 0-2.8 4" />
+    <path d="M14 12a4 4 0 0 1 0 8H6" />
+    <path d="M4 12h16" />
+  </svg>
+);
+
+export const ListBulletsIcon = (p: IconProps) => (
+  <svg {...base(p)}>
+    <path d="M9 6h11" />
+    <path d="M9 12h11" />
+    <path d="M9 18h11" />
+    <circle cx="4.5" cy="6" r="1.2" fill="currentColor" stroke="none" />
+    <circle cx="4.5" cy="12" r="1.2" fill="currentColor" stroke="none" />
+    <circle cx="4.5" cy="18" r="1.2" fill="currentColor" stroke="none" />
+  </svg>
+);
+
+export const ListOrderedIcon = (p: IconProps) => (
+  <svg {...base(p)}>
+    <path d="M10 6h11" />
+    <path d="M10 12h11" />
+    <path d="M10 18h11" />
+    <path d="M4 6h1.5v4" />
+    <path d="M4 10h2" />
+    <path d="M3.5 15.5c0-.8.6-1.3 1.4-1.3.9 0 1.5.5 1.5 1.3 0 .7-.4 1.1-1.4 2L3.5 19h3" />
+  </svg>
+);
+
+export const QuoteIcon = (p: IconProps) => (
+  <svg {...base(p)}>
+    <path d="M7 7h4v4c0 3-1.5 5-4 6" />
+    <path d="M15 7h4v4c0 3-1.5 5-4 6" />
+  </svg>
+);
+
+export const MinusIcon = (p: IconProps) => (
+  <svg {...base(p)}>
+    <path d="M5 12h14" />
+  </svg>
+);
+
+export const LinkIcon = (p: IconProps) => (
+  <svg {...base(p)}>
+    <path d="M10 13a5 5 0 0 0 7.1.1l2.4-2.4a5 5 0 0 0-7.1-7.1L11 5" />
+    <path d="M14 11a5 5 0 0 0-7.1-.1l-2.4 2.4a5 5 0 0 0 7.1 7.1L13 19" />
+  </svg>
+);
+
+export const ImageIcon = (p: IconProps) => (
+  <svg {...base(p)}>
+    <rect x="3" y="3" width="18" height="18" rx="2" />
+    <circle cx="9" cy="9" r="1.6" />
+    <path d="m21 15-4.5-4.5L6 21" />
+  </svg>
+);
+
+export const UndoIcon = (p: IconProps) => (
+  <svg {...base(p)}>
+    <path d="M9 14 4 9l5-5" />
+    <path d="M4 9h11a5 5 0 0 1 0 10h-4" />
+  </svg>
+);
+
+export const RedoIcon = (p: IconProps) => (
+  <svg {...base(p)}>
+    <path d="m15 14 5-5-5-5" />
+    <path d="M20 9H9a5 5 0 0 0 0 10h4" />
+  </svg>
+);
+
+export const ImageOffIcon = (p: IconProps) => (
+  <svg {...base(p)}>
+    <path d="M3 3l18 18" />
+    <path d="M10.6 5.1A2 2 0 0 1 12 5h8a1 1 0 0 1 1 1v12" />
+    <path d="M21 17a1 1 0 0 1-1 1h-2" />
+    <path d="M3 8v11a1 1 0 0 0 1 1h14" />
+    <path d="m3 16 5-5 4 4" />
+  </svg>
+);
+
+export const OpenExternalIcon = (p: IconProps) => (
+  <svg {...base(p)}>
+    <path d="M15 3h6v6" />
+    <path d="M10 14 21 3" />
+    <path d="M21 14v5a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5" />
+  </svg>
+);
